@@ -165,6 +165,11 @@ spec:
 
   tasks:
     - name: init-pipeline-context
+      params:
+        - name: IQE_MARKER_EXPRESSION
+          value: "$(params.IQE_MARKER_EXPRESSION)"
+        - name: IS_SCHEDULED_TEST_JOB
+          value: "$(params.IS_SCHEDULED_TEST_JOB)"
       taskRef:
         resolver: git
         params:
@@ -204,6 +209,10 @@ spec:
             value: tasks/midnight-hold.yaml
 
     - name: reserve-namespace
+      when:
+        - input: "$(tasks.init-pipeline-context.results.run-onprem-checks)"
+          operator: in
+          values: ["true"]
       params:
         - name: NS_REQUESTER
           value: "$(context.pipelineRun.name)"
