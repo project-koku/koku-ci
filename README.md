@@ -10,14 +10,14 @@ The integration tests tasks are run inside [koku-test-container] which contains 
 
 It's the main build pipeline for some of the repositories in Konflux. The repositories that reference this file are: `koku`, `koku-daily`, `koku-report-emailer`, `nise-populator`, and the `koku-ci` component in this repo.
 
-**Build flow:** `prefetch-dependencies` → matrix `build-images` (`buildah-remote-oci-ta`, one TaskRun per platform) → `build-image-index` (manifest list) → image checks and tags. Post-build tasks use the **index** digest from `build-image-index`.
+**Build flow:** `prefetch-dependencies` → matrix `build-images` (`buildah-remote-oci-ta`, one TaskRun per platform) → `build-image-manifest` (manifest list) → image checks and tags. Post-build tasks use the **index** digest from `build-image-manifest`.
 
 **Multi-arch (on-prem):** SaaS and shared components keep the default single platform. Only on-prem operand builds should opt in to arm64.
 
 | Parameter | Default | Purpose |
 |-----------|---------|---------|
 | `build-platforms` | `["linux/x86_64"]` | Konflux `PLATFORM` list; use `linux/x86_64` and `linux/arm64` for on-prem multi-arch |
-| `build-image-index` | `"true"` | Assemble platforms into a manifest list at `output-image` |
+| `build-image-manifest` | `"true"` | Assemble platforms into a manifest list at `output-image` |
 
 **On-prem opt-in** — in `project-koku/koku`, set on the `koku-onprem` pull-request and push `PipelineRun` only:
 
