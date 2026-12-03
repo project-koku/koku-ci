@@ -11,11 +11,21 @@ spec:
       description: >-
         Secret containing a GitHub PAT (key: token) used to fetch PR labels.
         Optional; without it GitHub unauthenticated rate limits can cause HTTP 403.
+    - name: IQE_MARKER_EXPRESSION
+      type: string
+      default: ""
+      description: Marker expression used to identify on-prem test scenarios.
+    - name: IS_SCHEDULED_TEST_JOB
+      type: string
+      default: "false"
+      description: Whether this is a scheduled test job.
   results:
     - name: event-type
       description: The event type from PipelineRun annotations (push, pull_request, etc)
     - name: branch
       description: The branch name from PipelineRun annotations
+    - name: run-onprem-checks
+      description: Whether on-prem namespace setup and tests should run
   steps:
     - name: validate-and-extract
       image: curlimages/curl:latest
@@ -32,6 +42,10 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.annotations['pac.test.appstudio.openshift.io/branch']
+        - name: IQE_MARKER_EXPRESSION
+          value: $(params.IQE_MARKER_EXPRESSION)
+        - name: IS_SCHEDULED_TEST_JOB
+          value: $(params.IS_SCHEDULED_TEST_JOB)
         - name: GITHUB_TOKEN
           valueFrom:
             secretKeyRef:
@@ -41,6 +55,11 @@ spec:
       script: |
         #!/bin/sh
         set -e
+
+        # Write defaults first so every successful path produces all declared results.
+        echo -n "$EVENT_TYPE" > $(results.event-type.path)
+        echo -n "$BRANCH" > $(results.branch.path)
+        echo -n "true" > $(results.run-onprem-checks.path)
 
         echo "[INFO] Checking labels for PR: $PR_NUMBER"
         
@@ -67,6 +86,13 @@ spec:
           exit 0
         fi
 
+        if [ "$IS_SCHEDULED_TEST_JOB" != "true" ] \
+          && echo "$IQE_MARKER_EXPRESSION" | grep -q "cost_ocp_on_prem" \
+          && ! echo "$LABELS" | grep -qw "require-on-prem-pr-check"; then
+          echo "[INFO] On-prem PR check lacks 'require-on-prem-pr-check'; skipping namespace setup and tests."
+          echo -n "false" > $(results.run-onprem-checks.path)
+        fi
+
         if echo "$LABELS" | grep -q "smokes-required"; then
           if ! echo "$LABELS" | grep -q "smoke-tests$"; then
             echo "[INFO] Missing required smoke test label with smokes-required."
@@ -80,10 +106,6 @@ spec:
         echo "[INFO] Extracting event metadata..."
         echo "[INFO] EVENT_TYPE: $EVENT_TYPE"
         echo "[INFO] BRANCH: $BRANCH"
-        
-        # Write to task results
-        echo -n "$EVENT_TYPE" > $(results.event-type.path)
-        echo -n "$BRANCH" > $(results.branch.path)
         
         exit 0
 
