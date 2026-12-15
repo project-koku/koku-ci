@@ -105,6 +105,8 @@ check_prerequisites() {
         log_info "Manual login:"
         log_info "  export KUBECONFIG=\"$KONFLUX_KUBECONFIG\""
         log_info "  oc login --web --server=https://api.stone-prd-rh01.pg1f.p1.openshiftapps.com:6443"
+        log_info "  (needs oc >= 4.14; with an older client, copy the token from the console"
+        log_info "   'Copy login command' page and run 'oc login --token=<token> --server=https://api.stone-prd-rh01.pg1f.p1.openshiftapps.com:6443')"
         log_info "  oc project $NAMESPACE"
         exit 1
     fi
@@ -424,7 +426,9 @@ login_to_konflux() {
         "$login_script" -p "$NAMESPACE"
     else
         log_warning "konflux-login.sh not found, using manual login..."
-        log_info "Please run: oc login --web"
+        log_info "Please run: oc login --web (needs oc >= 4.14)"
+        log_info "Older client: copy the token from the console 'Copy login command' page and run"
+        log_info "  oc login --token=<token> --server=https://api.stone-prd-rh01.pg1f.p1.openshiftapps.com:6443"
         log_info "Then switch to project: oc project $NAMESPACE"
     fi
 }

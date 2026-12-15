@@ -16,7 +16,7 @@ This directory contains tools to manage Koku CI scheduled test jobs that run aut
 - **Namespace**: `cost-mgmt-dev-tenant`
 - **Kubeconfig**: `konflux-cost-mgmt-dev.yaml` — direct access to `stone-prd-rh01` (not the Konflux OIDC proxy API)
 
-> **Note**: `konflux-cost-mgmt-dev.yaml` is in `.gitignore` for local token changes. The repo ships a template without credentials. `make login` runs `oc login --web` and stores tokens in that file.
+> **Note**: `konflux-cost-mgmt-dev.yaml` is in `.gitignore` for local token changes. The repo ships a template without credentials. `make login` runs `oc login --web` and stores tokens in that file. `oc login --web` requires `oc` 4.14 or newer.
 >
 > **If `make login` or `make status` used to hang:** an older kubeconfig used `kubectl oidc-login` against Red Hat SSO and could block forever. `make login` now resets that template automatically.
 
@@ -24,6 +24,13 @@ This directory contains tools to manage Koku CI scheduled test jobs that run aut
 
 **Always login to Konflux cluster before using any commands.**
 A browser window will open to complete the login process.
+
+**`oc` older than 4.14?** `oc login --web` does not exist and `make login` prints a token
+fallback instead: open the printed OAuth URL, log in with Red Hat SSO, copy the displayed
+`oc login --token=...` command (keep `KUBECONFIG` pointing at `konflux-cost-mgmt-dev.yaml`),
+and re-run `make login` to continue. The same token is available in the OpenShift console
+under your username → **Copy login command → Display Token**
+(https://console-openshift-console.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com).
 
 **Why does `oc project` still show another cluster (e.g. hccm-prod)?**  
 `make login` runs in a subprocess. Your **current terminal** still uses the default kubeconfig (e.g. production). After login, run **one** of the following in the **same terminal** so `oc`/`kubectl` point to Konflux:
@@ -204,6 +211,7 @@ kubectl logs job/<job-name> -n cost-mgmt-dev-tenant
 2. **No Snapshots Found**: Check if the Koku component has been built and released recently
 3. **Permission Issues**: Ensure you're logged in with proper permissions using `make login`
 4. **CronJob Suspended**: Run `make status` to check, then `make resume JOB=all` to re-enable
+5. **`unknown flag: --web`**: your `oc` client is older than 4.14. Use the token fallback printed by `make login`, or upgrade `oc`
 
 ## Related Documentation
 

@@ -25,6 +25,12 @@ DEFAULT_SCENARIO = "koku-ci"
 DEFAULT_CHECK_NAME = "Red Hat Konflux / koku-ci / koku"
 DEFAULT_KUBEARCHIVE = "https://kubearchive-api-server-product-kubearchive.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com"
 DEFAULT_API_SERVER = "https://api.stone-prd-rh01.pg1f.p1.openshiftapps.com:6443"
+DEFAULT_OAUTH_TOKEN_URL = (
+    "https://oauth-openshift.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com/oauth/authorize"
+    "?client_id=openshift-browser-client"
+    "&redirect_uri=https%3A%2F%2Foauth-openshift.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com"
+    "%2Foauth%2Ftoken%2Fdisplay&response_type=code"
+)
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -132,15 +138,27 @@ def kube_env(kubeconfig: str | None) -> dict[str, str]:
 
 
 def login_hint(api_server: str, kubeconfig: str | None) -> str:
+    token_command = (
+        f"KUBECONFIG={kubeconfig} oc login --token=<token> --server={api_server}"
+        if kubeconfig
+        else f"oc login --token=<token> --server={api_server}"
+    )
+    fallback = (
+        "'oc login --web' requires oc >= 4.14. With an older client:\n"
+        "  1. Open this URL in a browser and log in with Red Hat SSO:\n"
+        f"     {DEFAULT_OAUTH_TOKEN_URL}\n"
+        "  2. Copy the displayed 'oc login --token=...' command and run:\n"
+        f"     {token_command}"
+    )
     if kubeconfig:
         command = f"KUBECONFIG={kubeconfig} oc login --web {api_server}"
-        return "Not logged in to Konflux. Run:\n  " + command
+        return "Not logged in to Konflux. Run:\n  " + command + "\n\n" + fallback
     return (
         "Not logged in to Konflux. Run:\n"
         f"  cd {SCRIPT_DIR}\n"
         "  make login\n"
         "  eval $(make env)\n"
-        f"Or run directly:\n  oc login --web {api_server}"
+        f"Or run directly:\n  oc login --web {api_server}\n\n" + fallback
     )
 
 

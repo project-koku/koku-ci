@@ -15,6 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 DEFAULT_PROJECT="cost-mgmt-dev-tenant"
 KONFLUX_KUBECONFIG="$SCRIPT_DIR/konflux-cost-mgmt-dev.yaml"
 KONFLUX_SERVER="https://api.stone-prd-rh01.pg1f.p1.openshiftapps.com:6443"
+OAUTH_TOKEN_DISPLAY_URL="https://oauth-openshift.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com/oauth/authorize?client_id=openshift-browser-client&redirect_uri=https%3A%2F%2Foauth-openshift.apps.stone-prd-rh01.pg1f.p1.openshiftapps.com%2Foauth%2Ftoken%2Fdisplay&response_type=code"
 AUTH_CHECK_TIMEOUT="${AUTH_CHECK_TIMEOUT:-10}"
 
 log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
@@ -39,6 +40,10 @@ EXAMPLES:
 
 After login, in the same terminal:
     eval \$(make env)
+
+NOTE:
+    'oc login --web' requires oc >= 4.14. With an older client, this script
+    prints a token login fallback instead.
 
 REPOSITORY: koku-ci
 EOF
@@ -135,6 +140,23 @@ auth_ok() {
     run_with_timeout "$AUTH_CHECK_TIMEOUT" oc whoami >/dev/null 2>&1
 }
 
+# 'oc login --web' exists in oc 4.14+. Older clients reject the flag outright.
+web_login_supported() {
+    local help_output
+    help_output="$(oc login --help 2>&1 || true)"
+    [[ "$help_output" == *"--web"* ]]
+}
+
+print_token_fallback() {
+    log_info "Fallback: log in with a token instead."
+    log_info "  1. Open this URL in a browser and authenticate with Red Hat SSO:"
+    log_info "     $OAUTH_TOKEN_DISPLAY_URL"
+    log_info "  2. Copy the 'oc login --token=...' command displayed on the page and run:"
+    log_info "       export KUBECONFIG=\"$KONFLUX_KUBECONFIG\""
+    log_info "       oc login --token=<token> --server=$KONFLUX_SERVER"
+    log_info "  3. Re-run 'make login' to continue."
+}
+
 login_to_cluster() {
     log_info "Checking authentication status (timeout: ${AUTH_CHECK_TIMEOUT}s)..."
 
@@ -143,13 +165,18 @@ login_to_cluster() {
         return 0
     fi
 
+    if ! web_login_supported; then
+        log_error "Your oc client does not support 'oc login --web' (added in oc 4.14)."
+        print_token_fallback
+        exit 1
+    fi
+
     log_info "Not authenticated. Starting web login to: $KONFLUX_SERVER"
     if oc login --web --server="$KONFLUX_SERVER"; then
         log_success "Successfully logged in!"
     else
-        log_error "Login failed. Try manually:"
-        log_info "  export KUBECONFIG=\"$KONFLUX_KUBECONFIG\""
-        log_info "  oc login --web --server=$KONFLUX_SERVER"
+        log_error "Login failed."
+        print_token_fallback
         exit 1
     fi
 }
